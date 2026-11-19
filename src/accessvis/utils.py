@@ -1,8 +1,10 @@
+import math
 import os
 import sys
 from contextlib import closing
 from pathlib import Path
 
+import cmap
 import requests
 from requests.adapters import HTTPAdapter, Retry
 from tqdm import tqdm
@@ -230,3 +232,32 @@ def download(url, path=None, filename=None, overwrite=False, quiet=False, attemp
             return try_download()
     else:
         return try_download()
+
+
+#!pip install -U cmap #Need update on analysis3
+#!pip install cmap
+# https://pycmap.readthedocs.io/en/latest/catalog/
+
+
+def show_cmap(colours, reverse=False, flags="1|0"):
+    # print(','.join(colours))
+    N = len(colours)
+    H = int(math.ceil(N / 2))
+    first = ",".join(colours[0:H])
+    second = ",".join(colours[H - 1 :])
+    print(f"https://www.vis4.net/palettes/#/{N}|d|{first}|{second}|{flags}")
+
+    if reverse:
+        colours = list(reversed(colours))
+    cm = cmap.Colormap(colours)
+    cm = cm.to_matplotlib()
+    try:
+        from IPython.display import display
+
+        display(cm)
+    except ImportError:
+        pass
+    return cm
+
+
+# return colours

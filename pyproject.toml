@@ -63,6 +63,7 @@ dependencies = [
   "xarray",
   "tqdm",
   "netcdf4",
+  "cmap",
 ]
 dynamic = ["version"]
 
