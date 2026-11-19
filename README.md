@@ -10,11 +10,7 @@ This repository is intended as a resource for complex visualisation tasks using 
 
 What this space for published source code for our released visualisations which will be added here as soon as tested and ready for public release.
 
-Included the python module 'accessvis' which can be installed from here with `python -m pip install --editable .`
-
-See also the included `install.sh` to set up the jupyter kernels for running in ARE on gadi.
-
-Here's an example of how you can include versioning instructions in your README file, explaining the use of tags in the `v0.0.0` format:
+The python module 'accessvis' can be installed from PyPi with `python -m pip install accessvis` for the latest release, or the bleeding edge can be installed from here with `python -m pip install --editable .`
 
 ---
 
