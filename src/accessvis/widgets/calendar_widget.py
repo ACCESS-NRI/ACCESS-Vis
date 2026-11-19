@@ -8,7 +8,7 @@ from .widget_base import WidgetMPL
 
 
 class CalendarWidget(WidgetMPL):
-    def __init__(self, lv, text_colour="black", **kwargs):
+    def __init__(self, lv, text_colour="black", hemisphere="south", **kwargs):
         """
         Create a round dial with an arrow to indicate the time of the year.
 
@@ -18,6 +18,8 @@ class CalendarWidget(WidgetMPL):
             The viewer object to plot with.
         text_colour:
             Matplotlib compatible colour.
+        hemisphere: str
+            Either "north" or "south".
         scale: float
             The size of the widget, where 1.0 means it will take up the entire height of the final image.
         offset: tuple[float, float]
@@ -25,6 +27,7 @@ class CalendarWidget(WidgetMPL):
         """
         super().__init__(lv=lv, **kwargs)
         self.text_colour = text_colour
+        self.hemisphere = hemisphere.lower()
         self.arrow = None
 
     def _make_mpl(self):
@@ -36,6 +39,10 @@ class CalendarWidget(WidgetMPL):
         fig, ax = plt.subplots(subplot_kw={"projection": "polar"}, figsize=(5, 5))
         fig.patch.set_facecolor((0, 0, 0, 0))  # make background transparent
         ax.set_facecolor("white")  # adds a white ring around edge
+
+        # Angle, radius
+        ax.text(np.radians(30), 5.5, "Summer", fontsize=28, color="#555555")
+        ax.text(np.radians(260), 7.5, "Winter", fontsize=28, color="#555555")
 
         # Setting up grid
         ax.set_rticks([])
@@ -58,13 +65,34 @@ class CalendarWidget(WidgetMPL):
 
         # Make Colours:
         ax.bar(x=0, height=10, width=np.pi * 2, color="black")
+        # winter_dark = 'darkcyan'
+        # winter = 'lightseagreen'
+        # summer_dark = 'darkorange'
+        # summer = 'orange'
+        winter_dark = "#b5f8ff"  #'deepskyblue'
+        winter = "#d6ffff"  #'lightskyblue'
+        summer_dark = "#ffff90"  #'gold'
+        summer = "#ffffc0"  #'yellow'
+        colours = [
+            "#eeeeee",
+            summer,
+            summer_dark,
+            summer,
+            "#eeeeee",
+            "white",
+            "#eeeeee",
+            winter,
+            winter_dark,
+            winter,
+            "#eeeeee",
+            "white",
+        ]
         for i in range(12):
-            c = "darkorange" if i % 2 else "darkcyan"
-            ax.bar(x=i * np.pi / 6, height=10, width=np.pi / 6, color=c)
+            ax.bar(x=i * np.pi / 6, height=10, width=np.pi / 6, color=colours[i])
 
         return fig, ax
 
-    def _update_mpl(self, fig, ax, date: datetime.datetime = None, show_year=True):
+    def _update_mpl(self, fig, ax, date: datetime.datetime = None, show_year=False):
         """
         Adds an arrow to point to the time of year.
 
@@ -87,7 +115,7 @@ class CalendarWidget(WidgetMPL):
             return
         else:
             day_of_year = date.timetuple().tm_yday - 1
-            position = day_of_year / 365.0 * np.pi * 2.0
+            position = day_of_year / 365.0 * np.pi * 2.0 + 0.785  # 45 deg offset
             self.arrow = ax.arrow(
                 position,
                 0,
@@ -97,6 +125,7 @@ class CalendarWidget(WidgetMPL):
                 width=0.1,
                 head_length=2,
                 edgecolor="black",
+                zorder=4,  # Above text
             )  # , zorder=11, width=1)
 
     def _reset_mpl(self, fig, ax, **kwargs):

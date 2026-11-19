@@ -9,52 +9,71 @@ from ..earth import Settings
 
 
 class Widget(ABC):
-    def __init__(self, lv, scale=0.2, offset=(0, 0)):
+    def __init__(
+        self,
+        lv=None,
+        name=None,
+        scale=0.2,
+        scalemode="auto",
+        offset=(0, 0),
+        background=[0, 0, 0, 0],
+        display=False,
+        **kwargs,
+    ):
         """
         This is the base class for creating a "Widget", an image overlaid on top of the visualisation.
 
         Parameters
         ----------
         lv: lavavu.Viewer
-            The viewer object to plot with
+            The viewer object to plot with, if not provided will plot to an image instead
+        name: str
+            Name of the object, optional
         scale: float
-            The size of the widget, where 1.0 means it will take up the entire height of the final image.
+            The size of the widget, where 1.0 means it will take up the entire height of the final image, pass a negative value to scale by the width of the image instead.
         offset: tuple[float, float]
             The position of the widget, with (0,0) placing it in the top left, and (1,1) the bottom right.
+        background: tuple[float, float, float, float]
+            The RGBA [0,1] values to set the image background, default is transparent
+            eg: [0.5,0.5,0.5,0.5] for 50% gray 50% transparent
+        display: bool
+            Set to true to show the widget plot inline in the notebook when updating, defaults to off
+        **kwargs:
+            Remaining args will be stored and can be used by derived classes
         """
 
+        self.name = name
         self.overlay = None
         self.scale = scale  # between 0 and 1
         self.offset = offset
+        self.background = background
         self.lv = lv
+        self.display = display
+        self.kwargs = kwargs
 
     def make_overlay(self):
         """
         Adds a blank overlay to the lavavu object.
         """
+        if self.lv is None:
+            return
         self.remove()  # Only one overlay.
-
-        pixels = self._make_pixels()
-        pixels[::, ::, ::] = 0
-        y, x, c = np.shape(pixels)
 
         vert_path = os.path.join(Settings.INSTALL_PATH, "data", "screen.vert")
         frag_path = os.path.join(Settings.INSTALL_PATH, "data", "screen.frag")
 
         self.overlay = self.lv.screen(
+            name=self.name,
             shaders=[vert_path, frag_path],
             vertices=[[0, 0, 0]],
             texture="blank.png",
             fliptexture=True,
+            fixed=True,
         )
 
-        self.lv.set_uniforms(
-            self.overlay["name"],
-            scale=self.scale,
-            offset=self.offset,
-            widthToHeight=x / y,
-        )
-        self.overlay.texture(pixels)  # Clear texture with transparent image
+        # Clear texture with transparent image
+        pixels = np.zeros(shape=(32, 32, 4), dtype=np.uint8)
+        self.overlay.texture(pixels)
 
     @abstractmethod
     def _make_pixels(self, **kwargs) -> np.ndarray:
@@ -84,20 +103,34 @@ class Widget(ABC):
             See the _make_pixels() or _update_mpl() method of the relevant subclass for required arguments.
         """
 
+        pixels = self._make_pixels(**kwargs)
+
+        # TODO:
+        # Scale and position in framebuffer for non-viewer widget?
+        if self.lv is None:
+            return
+
         if self.overlay is None:
             self.make_overlay()
 
-        pixels = self._make_pixels(**kwargs)
+        y, x, c = np.shape(pixels)
+
+        self.lv.set_uniforms(
+            self.overlay["name"],
+            scale=self.scale,
+            offset=self.offset,
+            background=self.background,
+        )
+
         self.overlay.texture(pixels)
 
     def remove(self):
         """
         Removes the overlay from the lavavu object
         """
-        if self.overlay is not None:
+        if self.lv and self.overlay is not None:
             self.lv.delete(self.overlay["name"])
             self.overlay = None
-            self.lv = None
 
 
 class WidgetMPL(Widget):
@@ -166,7 +199,13 @@ class WidgetMPL(Widget):
         """
         Cache the matplotlib figure so it only creates it once.
         """
-        return self._make_mpl()
+        # Disable automatic display in jupyter
+        if not self.display:
+            with plt.ioff():
+                fig, ax = self._make_mpl()
+        else:
+            fig, ax = self._make_mpl()
+        return fig, ax
 
     @property
     def fig(self) -> plt.Figure:
@@ -194,7 +233,7 @@ class WidgetMPL(Widget):
 
         canvas = self.fig.canvas
         canvas.draw()
-        pixels = np.asarray(canvas.buffer_rgba(), copy=True)
+        pixels = np.asarray(canvas.buffer_rgba())  # , copy=True)
 
         self._reset_mpl(fig=self.fig, ax=self.ax, **kwargs)
 
