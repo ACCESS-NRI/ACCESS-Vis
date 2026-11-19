@@ -160,6 +160,10 @@ void main(void)
 
   if (water && !snow) //Sea-level ice fix, don't apply water shading
   {
+    //Don't draw ocean if set to transparent black
+    //TODO: make this an option
+    //if (ocean == vec3(0.0, 0.0, 0.0, 0.0)) discard;
+
     //Bathymetry is included in topo data
     //Normalised depth [0,1] where 0 is sea level
     float depth = ((vlen - radius) / (heightmin));

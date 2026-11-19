@@ -16,6 +16,7 @@ import py360convert
 import quaternion as quat
 import xarray as xr
 from PIL import Image
+from scipy.interpolate import RegularGridInterpolator
 
 from .utils import download, is_notebook, pushd
 
@@ -31,6 +32,9 @@ if gadi:
     else:
         # via moderngl/EGL with GPU
         os.environ["LV_CONTEXT"] = "moderngl"
+
+# Adding the shader path for LavaVu to find missing shaders automatically
+os.environ["SHADER_PATH"] = str(Path(__file__).parents[0] / "data")
 
 import lavavu  # noqa: E402
 from lavavu import tracers  # noqa: E402
@@ -97,6 +101,8 @@ def set_resolution(val):
     settings.RES = val
     settings.TEXRES = pow(2, 10 + val)
     settings.FULL_RES_Y = pow(2, max(val - 2, 0)) * 10800
+    # NOTE: limit to 21600x10800 as this is max single image res
+    settings.FULL_RES_Y = min(settings.FULL_RES_Y, 10800)
     settings.GRIDRES = min(pow(2, 9 + val), settings.MAXGRIDRES)
 
 
@@ -202,34 +208,22 @@ def paste_image(fn, xpos, ypos, out):
     out[yoff : yoff + col.shape[1], xoff : xoff + col.shape[0]] = col
 
 
-def lonlat_to_3D(lon, lat, alt=0):
-    """
-    Convert lat/lon coord to 3D coordinate for visualisation
-    Uses simple spherical earth rather than true ellipse
-    see http://www.mathworks.de/help/toolbox/aeroblks/llatoecefposition.html
-    https://stackoverflow.com/a/20360045
-    """
-    return lonlat_to_3D_true(lon, lat, alt, flattening=0.0)
-
-
-def latlon_to_3D(lat, lon, alt=0, flattening=0.0):
+def latlon_to_3D(lat, lon, alt=0):
     """
     Convert lon/lat coord to 3D coordinate for visualisation
 
     Provided for backwards compatibility as main function now reverses arg order of
     (lat, lon) to (lon, lat)
     """
-    return lonlat_to_3D_true(lon, lat, alt, flattening)
+    return lonlat_to_3D(lon, lat, alt)
 
 
-def lonlat_to_3D_true(lon, lat, alt=0, flattening=1.0 / 298.257223563):
+def lonlat_to_3D(lon, lat, alt=0):
     """
     Convert lon/lat coord to 3D coordinate for visualisation
     Now using longitude, latitude, altitude order for more natural argument order
     longitude=x, latitude=y, altitude=z
 
-    Uses flattening factor for elliptical earth
-    see http://www.mathworks.de/help/toolbox/aeroblks/llatoecefposition.html
     https://stackoverflow.com/a/20360045
     """
     rad = np.float64(6.371)  # Radius of the Earth (in 1000's of kilometers)
@@ -240,13 +234,11 @@ def lonlat_to_3D_true(lon, lat, alt=0, flattening=1.0 / 298.257223563):
     sin_lat = np.sin(lat_r)
 
     # Flattening factor WGS84 Model
-    FF = (1.0 - np.float64(flattening)) ** 2
-    C = 1 / np.sqrt(cos_lat**2 + FF * sin_lat**2)
-    S = C * FF
+    C = 1 / np.sqrt(cos_lat**2 + sin_lat**2)
 
     x = (rad * C + alt) * cos_lat * np.cos(lon_r)
     y = (rad * C + alt) * cos_lat * np.sin(lon_r)
-    z = (rad * S + alt) * sin_lat * np.ones_like(lon_r)
+    z = (rad * C + alt) * sin_lat * np.ones_like(lon_r)
     # np.ones_like: if lon is array and lat is not, z is a const (shape != x,y)
 
     # Coord order swapped to match our coord system
@@ -255,7 +247,7 @@ def lonlat_to_3D_true(lon, lat, alt=0, flattening=1.0 / 298.257223563):
     return np.array([y, z, x])
 
 
-def earth_vertices_to_3D(vertices, true_earth=False):
+def earth_vertices_to_3D(vertices):
     """
     Convert lon/lat/alt coords to 3D coordinates for visualisation
 
@@ -266,9 +258,6 @@ def earth_vertices_to_3D(vertices, true_earth=False):
     ----------
     vertices: ndarray
         Coord vertices in order lon,lat,alt
-    true_earth: boolean
-        Pass true to apply flattening factor for WGS84 elliptical earth shape
-        Default is to use a perfect spherical earth
     Returns
     -------
     np.ndarray
@@ -276,12 +265,7 @@ def earth_vertices_to_3D(vertices, true_earth=False):
     """
     shape = vertices.shape
     vertices = vertices.reshape((-1, 3))
-    if true_earth:
-        arr = np.dstack(
-            lonlat_to_3D_true(vertices[::, 0], vertices[::, 1], vertices[::, 2])
-        )
-    else:
-        arr = np.dstack(lonlat_to_3D(vertices[::, 0], vertices[::, 1], vertices[::, 2]))
+    arr = np.dstack(lonlat_to_3D(vertices[::, 0], vertices[::, 1], vertices[::, 2]))
     return np.dstack(arr).reshape(shape)
 
 
@@ -552,9 +536,9 @@ def sphere_mesh(radius=1.0, quality=256):
         -90,
         0,
     ]  # This rotates the sphere coords to align with [0,360] longitude texture
-    tris0[
-        "texture"
-    ] = "data/blank.png"  # Need an initial texture or texcoords will not be generated
+    tris0["texture"] = (
+        "data/blank.png"  # Need an initial texture or texcoords will not be generated
+    )
     tris0["renderer"] = "sortedtriangles"
     lv.render()
 
@@ -674,8 +658,11 @@ def cubemap_sphere_vertices(
                 # Filter anything above sea level within bathymetry mask (removes glitches around islands due to mask misalignment?)
                 hmap = heightmaps[f].reshape(outres)
                 hmap[mask == 0] = np.clip(hmap[mask == 0], a_min=None, a_max=0.0)
+                # INSTEAD OF FILTERING, MOVE TO LAND (ASSUME MASK INCORRECT)
+                # exag[np.logical_and(mask == 0, hmap > 0.0)] = topo_exaggeration
                 # Apply radius and heightmap
                 hmap *= exag
+                # exag[np.logical_and(mask == 1, hmap < 0.0)] = topo_exaggeration
                 hmap = hmap.reshape((resolution, resolution, 1))
                 verts *= hmap + radius
                 eminmax += [hmap.min(), hmap.max()]
@@ -900,6 +887,8 @@ def plot_region(
     top_left=None,
     bottom_right=None,
     vertical_exaggeration=10,
+    topo_exaggeration=1,
+    bathy_exaggeration=1,
     texture="bluemarble",
     lighting=True,
     when=None,
@@ -910,6 +899,7 @@ def plot_region(
     uniforms={},
     shaders=None,
     background="black",
+    resolution=None,
     **kwargs,
 ):
     """
@@ -961,6 +951,8 @@ def plot_region(
         Provide a set of uniform variables, these can be used to pass data to a custom shader
     background: str
         Provide a background colour string, X11 colour name or hex RGB
+    resolution: int
+        Override vertical resolution of textures
     kwargs:
         Additional lavavu arguments.
         Covers global props, object props and uniform values
@@ -1009,24 +1001,48 @@ def plot_region(
     )
     height = np.array(topo)
 
-    # Scale and apply vertical exaggeration
-    height = height * MtoLL * vertical_exaggeration
+    # Default mask
+    masktype = "oceanmask"
+    # mask_tex = f"{settings.DATA_PATH}/landmask/world.watermask.21600x10800.png"
+    mask_tex = f"{settings.DATA_PATH}/landmask/world.{masktype}.21600x10800.png"
+    process_landmask(texture)
+
+    if bathymetry and (topo_exaggeration != 1 or bathy_exaggeration != 1):
+        # UNTESTED
+        # Scale and apply separate vertical exaggeration based on mask
+        # Load ocean mask for split topo/bathy exag
+        if resolution is None:
+            resolution = settings.FULL_RES_Y
+        mask = load_mask(
+            res_y=resolution,
+            top_left=top_left,
+            bottom_right=bottom_right,
+            masktype="oceanmask",
+        )
+        image = Image.open(mask_tex)
+        outres = (height.shape[0], height.shape[1])
+        if image.size != outres:
+            image = image.resize(outres, Image.Resampling.LANCZOS)
+        mask = np.array(image)
+        exag = np.zeros(shape=mask.shape, dtype=float)
+        exag += topo_exaggeration  # Set array to land exag
+        exag[mask == 0] = bathy_exaggeration  # Apply ocean exag with mask
+        height = height * MtoLL * exag
+    else:
+        # Scale and apply vertical exaggeration
+        height = height * MtoLL * vertical_exaggeration
 
     D = [height.shape[1], height.shape[0]]
 
     sverts = np.zeros(shape=(height.shape[0], height.shape[1], 3))
-    lon0, lat0 = top_left if top_left else [-90, 0]
-    lon1, lat1 = bottom_right if bottom_right else [90, 360]
+    lon0, lat0 = top_left if top_left else [0, -90]
+    lon1, lat1 = bottom_right if bottom_right else [360, 90]
     # TODO: Support crossing zero in longitude
     # Will probably not support crossing poles
     xy = lv.grid2d(corners=((lon0, lat1), (lon1, lat0)), dims=D)
     sverts[::, ::, 0:2] = xy
     sverts[::, ::, 2] = height[::, ::]
     assert len(sverts)
-
-    # Default mask
-    # mask_tex = f"{settings.DATA_PATH}/landmask/world.watermask.21600x10800.png"
-    mask_tex = f"{settings.DATA_PATH}/landmask/world.oceanmask.21600x10800.png"
 
     if texture == "bluemarble":
         # TODO: support cropping tiled high res blue marble textures
@@ -1040,7 +1056,6 @@ def plot_region(
     else:
         colour_tex = texture
 
-    process_landmask(texture)
     lv.texture("landmask", mask_tex)
 
     surf = lv.triangles(
@@ -1148,12 +1163,15 @@ def plot_earth(
         Covers global props, object props and uniform values
     """
     if lv is None:
+        R = radius * 1.2
         lv = lavavu.Viewer(
             border=False,
             axis=False,
             resolution=[1280, 720],
             background=background,
             fliptexture=False,
+            min=[-R, -R, -R],
+            max=[R, R, R],
         )
 
     topo = load_topography_cubemap(
@@ -1242,7 +1260,7 @@ def plot_earth(
             texture=texfn,
             fliptexture=".jpg" in texfn,
             flip=f in ["F", "L", "D"],  # Reverse facing
-            renderer="simpletriangles",
+            # renderer="simpletriangles",
             opaque=True,
             cullface=True,
             shaders=shaders,
@@ -1365,7 +1383,7 @@ def earth_2d_plot(
     opacitypower=1,
     longitudes=None,
     latitudes=None,
-    altitude=1e-6,
+    altitude=1e-6,  # BUG FIX: This altitude plots below the ocean surface!
     resolution=None,
     **kwargs,
 ):
@@ -1456,7 +1474,7 @@ def earth_2d_plot(
 
 
 def update_earth_datetime(
-    lv, when, name="", texture=None, sunlight=False, blendtex=True
+    lv, when, name="", texture=None, sunlight=False, blendtex=True, objects=None
 ):
     """
     Update date/time for texture blending and lighting
@@ -1475,6 +1493,8 @@ def update_earth_datetime(
         True means the light source should move to the correct position to reflect the given time.
     blendtex: bool
         If the bluemarble texture should be blended between months to approximate the given date.
+    objects: list
+        List of custom object names, otherwise will find those created by plot_earth
     """
 
     d = when.day - 1
@@ -1497,39 +1517,55 @@ def update_earth_datetime(
         # Check texture exists, if not download and process
         process_bluemarble(when, blendtex=blendtex)
 
-    for f in ["F", "R", "B", "L", "U", "D"]:
+    if objects is None:
+        objects = [f + name for f in ["F", "R", "B", "L", "U", "D"]]
+
+    for o in objects:
+        if o not in lv.objects:
+            continue
+        obj = lv.objects[o]
+        f = o[0]
+        texres = settings.TEXRES
+        flip = ".jpg" in texture
+        if "cubemap" not in obj["texture"]:
+            # Use full equirectangular texture rather than cubemape
+            texture = (
+                "{basedir}/bluemarble/source_full/world.2004{month}.3x{texres}.jpg"
+            )
+            texres = f"{2*settings.FULL_RES_Y}x{settings.FULL_RES_Y}"
+            month = f"{m:02}"
+            month2 = f"{m2:02}"
+            flip = False
+
         texfn = texture.format(
-            basedir=settings.DATA_PATH, face=f, texres=settings.TEXRES, month=month
+            basedir=settings.DATA_PATH, face=f, texres=texres, month=month
         )
         texfn2 = texture.format(
-            basedir=settings.DATA_PATH, face=f, texres=settings.TEXRES, month=month2
+            basedir=settings.DATA_PATH, face=f, texres=texres, month=month2
         )
+
         assert os.path.exists(texfn)
         if blendtex:
             assert os.path.exists(texfn2)
-        o = f + name
-        if o in lv.objects:
-            obj = lv.objects[o]
-            uniforms = obj["uniforms"]
+        uniforms = obj["uniforms"]
 
-            # if not "blendTex" in uniforms or uniforms["blendTex"] != texfn2:
-            if obj["texture"] != texfn:
-                obj["texture"] = texfn  # Not needed, but set so can be checked above
-                obj.texture(texfn, flip=".jpg" in texfn)
+        # if not "blendTex" in uniforms or uniforms["blendTex"] != texfn2:
+        if obj["texture"] != texfn:
+            obj["texture"] = texfn  # Not needed, but set so can be checked above
+            obj.texture(texfn, flip=flip)
 
-            if blendtex and (
-                "blendTex" not in uniforms or uniforms["blendTex"] != texfn2
-            ):
-                uniforms["blendTex"] = texfn2
-                obj.texture(texfn2, flip=".jpg" in texfn2, label="blendTex")
+        if blendtex and ("blendTex" not in uniforms or uniforms["blendTex"] != texfn2):
+            uniforms["blendTex"] = texfn2
+            obj.texture(texfn2, flip=flip, label="blendTex")
 
-            if not blendtex:
-                factor = -1.0  # Disable blending multiple textures
-            uniforms["blendFactor"] = factor
+        if not blendtex:
+            factor = -1.0  # Disable blending multiple textures
+        uniforms["blendFactor"] = factor
 
-            obj["uniforms"] = uniforms
+        obj["uniforms"] = uniforms
 
-    lv.render()  # Required to render a frame which fixes texture glitch
+    # Don't render frame, will output frames in animation!
+    # lv.render()  # Required to render a frame which fixes texture glitch
     if sunlight:
         lv.set_properties(lightpos=sun_light(time=when))
 
@@ -1575,7 +1611,7 @@ def update_earth_texture(
 
 def update_earth_values(lv, name="", flip=False, **kwargs):
     """
-    Update uniform values on earth objects via passed kwargs
+    Update values on earth objects via passed kwargs
 
     Parameters
     ----------
@@ -1586,7 +1622,7 @@ def update_earth_values(lv, name="", flip=False, **kwargs):
     flip: bool
         Whether or not the textures should be flipped.
     kwargs:
-        Lavavu arguments to pass through to the textures.
+        Lavavu arguments to pass through to the objects/textures
 
     """
     # Replace texture data load shared texture afterwards
@@ -1600,7 +1636,11 @@ def update_earth_values(lv, name="", flip=False, **kwargs):
         if o in lv.objects:
             obj = lv.objects[o]
             uniforms = obj["uniforms"]
-            uniforms.update(kwargs)
+            for key in kwargs:
+                if "uniforms" in obj.dict and obj.parent.app.hasUniform(obj.ref, key):
+                    uniforms[key] = kwargs[key]
+                else:
+                    obj[key] = kwargs[key]
             obj["uniforms"] = uniforms
 
     # lv.render()  # Required to render a frame which fixes texture glitch
@@ -1828,7 +1868,7 @@ def sun_light(
             # Set 4th component to 1 to enable fixed light pos
             LP = [SR[0], SR[1], SR[2], 1]
 
-        except (ImportError):
+        except ImportError:
             print("Sun/time lighting requires astropy, pip install astropy")
 
     return LP
@@ -1867,6 +1907,7 @@ def array_to_rgba(
     colourmap="coolwarm",
     minimum=None,
     maximum=None,
+    norm=None,
     flip=False,
     opacity=0.0,
     opacitymap=False,
@@ -1899,8 +1940,10 @@ def array_to_rgba(
         Power to apply to values when calculating opacity map,
         eg: 0.5 equivalent to opacity = sqrt(value), 2 equivalent to opacity = value*value
     """
-
-    array = normalise_array(values, minimum, maximum)
+    if norm:
+        array = norm(values)
+    else:
+        array = normalise_array(values, minimum, maximum)
 
     if flip:
         array = np.flipud(np.array(array))
@@ -2030,7 +2073,17 @@ def load_mask(
     bottom_right: tuple
         (lon, lat) Bottom right coordinates of the crop box.
         If top_left or bottom_right are None, it returns the mask of the full earth.
+
+    #TODO: return boolean mask at specified resolution, eg:
+    print(oceanmask.shape)
+    # Create low res mask image
+    from PIL import Image
+    mimg = Image.fromarray(oceanmask)
+    mimg = mimg.resize((len(glon), len(glat)), Image.Resampling.LANCZOS)
+    vector_mask = np.array(mimg) > 128
+    #(above needs to be changed column major?)
     """
+
     if res_y is None:
         res_y = settings.FULL_RES_Y
 
@@ -2082,7 +2135,7 @@ def process_relief(overwrite=False, redownload=False):
             url = f"{settings.DATA_URL}/relief/cubemap_{settings.TEXRES}/{tfn}"
             download(url, pdir)
         return
-    except (Exception) as e:
+    except Exception as e:
         print(f"Error downloading: {str(e)} attempting to generate files")
 
     # Below should never normally be executed as we now download from url above
@@ -2173,7 +2226,7 @@ def process_bluemarble(when=None, overwrite=False, redownload=False, blendtex=Tr
             url = f"{settings.DATA_URL}/bluemarble/source_full/world.2004{m:02}.3x21600x10800.jpg"
             download(url, ddir)
         return
-    except (Exception) as e:
+    except Exception as e:
         print(f"Error downloading: {str(e)} attempting to generate files")
 
     # Below should never normally be executed as we now download from url above
@@ -2290,7 +2343,7 @@ def process_landmask(texture, overwrite=False, redownload=False):
             url = f"{settings.DATA_URL}/landmask/landmask_16200_8100.png"
             try:
                 download(url, sdir, overwrite=redownload)
-            except (Exception):
+            except Exception:
                 url = "http://shadedrelief.com/natural3/ne3_data/16200/masks/water_16k.png"
                 download(url, sdir, overwrite=redownload)
                 image = Image.open(f"{sdir}/water_16k.png")
@@ -2306,7 +2359,7 @@ def process_landmask(texture, overwrite=False, redownload=False):
                 for f in ["F", "R", "B", "L", "U", "D"]:
                     url = f"{settings.DATA_URL}/landmask/cubemap_{res}/{f}_relief_{res}.png"
                     download(url, f"{sdir}/cubemap_{res}")
-            except (Exception) as e:
+            except Exception as e:
                 print(f"Error downloading: {str(e)} attempting to generate files")
 
                 if mask is None:
@@ -2356,7 +2409,7 @@ def process_landmask(texture, overwrite=False, redownload=False):
                 Download pre-processed data from DATA_URL
                 """
                 try:
-                    # Full iamges
+                    # Full images
                     url = f"{settings.DATA_URL}/landmask/world.{masktype}.{2 * res_y}x{res_y}.png"
                     download(url, f"{settings.DATA_PATH}/landmask/")
                     # Cubemaps
@@ -2370,7 +2423,7 @@ def process_landmask(texture, overwrite=False, redownload=False):
                     # All succeeded
                     return
 
-                except (Exception) as e:
+                except Exception as e:
                     print(f"Error downloading: {str(e)} attempting to generate files")
 
                 try:
@@ -2388,7 +2441,7 @@ def process_landmask(texture, overwrite=False, redownload=False):
                             # url = f"{settings.DATA_URL}/landmask/source_tiled/world.{masktype}.21600x21600.{t}.tif.gz"
                             # print(url)
                             download(url, f"{settings.DATA_PATH}/landmask/source_tiled")
-                except (Exception) as e:
+                except Exception as e:
                     print(
                         f"Error downloading source data: {str(e)}, unable to continue"
                     )
@@ -2472,7 +2525,7 @@ def process_gebco(cubemap, resolution, overwrite=False):
         ddir = f"{settings.DATA_PATH}/gebco"
         download(url, ddir)
         return
-    except (Exception) as e:
+    except Exception as e:
         print(f"Error downloading: {str(e)} attempting to generate files")
 
     # Below should never normally be executed as we now download from url above
@@ -2538,6 +2591,51 @@ class EarthTracers(tracers.Tracers):
         else:
             positions = lonlat_to_3D(lon=lon, lat=lat, alt=self.height).T
         return positions
+
+
+class EarthSurfaceTracers(tracers.Tracers):
+    """
+    As EarthTracers but with height set by providing the z coord in the grid vertices
+
+    Tracers will be advected in 2d but the 3rd dimension will be set in final output
+    from the provided heightmap
+
+    Allows 2D tracers to follow a 3D surface on the earth model
+    """
+
+    def __init__(self, *args, **kwargs):
+
+        assert "height" in kwargs
+        self.altitudes = kwargs["height"]
+        kwargs["height"] = 0
+        super().__init__(*args, **kwargs)
+        # Inteprolator for height
+        self.alt_interp = RegularGridInterpolator(
+            (self.gridx, self.gridy), self.altitudes, bounds_error=False, fill_value=0.0
+        )
+
+    def get_positions(self):
+        lon = self.positions[::, 0]
+        lat = self.positions[::, 1]
+        alt = self.alt_interp(self.positions)
+        # Only works for 2d tracers
+        assert self.dims == 2
+        positions = lonlat_to_3D(lon=lon, lat=lat, alt=alt).T
+        return positions
+
+    def update(self, vectors=None, height=None):
+        # Modified update function to provide new altitude data
+        if height is not None:
+            # Replace
+            self.altitudes = height
+            self.alt_interp = RegularGridInterpolator(
+                (self.gridx, self.gridy),
+                self.altitudes,
+                bounds_error=False,
+                fill_value=0.0,
+            )
+
+        super().update(vectors)
 
 
 def plot_vectors_xr(
