@@ -1163,7 +1163,7 @@ def plot_earth(
         Covers global props, object props and uniform values
     """
     if lv is None:
-        R = radius * 1.2
+        R = radius
         lv = lavavu.Viewer(
             border=False,
             axis=False,
