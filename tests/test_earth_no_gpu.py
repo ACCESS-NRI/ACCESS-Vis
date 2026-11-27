@@ -4,8 +4,9 @@ These tests cover functions in earth.py which do not require a GPU/lavavu.
 
 
 def test_array_to_rgba():
-    import accessvis
     import numpy as np
+
+    import accessvis
 
     data1 = np.array([[i + j for i in range(20)] for j in range(10)])
 
@@ -51,8 +52,9 @@ def test_array_to_rgba():
 
 
 def test_normalise_array():
-    import accessvis
     import numpy as np
+
+    import accessvis
 
     arr1 = accessvis.normalise_array(np.array([1, 2, 3]))
     exp1 = [0, 0.5, 1]
@@ -72,8 +74,9 @@ def test_lonlat_vector_to_north():
     At the equator, all point directly upwards.
     Should have length 1.
     """
-    import accessvis
     import numpy as np
+
+    import accessvis
 
     vec1 = accessvis.lonlat_vector_to_north(lat=0.0, lon=0.0)
     vec2 = accessvis.lonlat_vector_to_north(lat=0, lon=90)
@@ -87,8 +90,9 @@ def test_lonlat_vector_to_north():
 
 
 def test_lonlat_vector_to_east():
-    import accessvis
     import numpy as np
+
+    import accessvis
 
     vec1 = accessvis.lonlat_vector_to_east(lat=0.0, lon=0.0)
     vec2 = [1, 0, 0]
@@ -103,8 +107,9 @@ def test_lonlat_vector_to_east():
 
 
 def test_lonlat_normal_vector():
-    import accessvis
     import numpy as np
+
+    import accessvis
 
     vec1 = accessvis.lonlat_normal_vector(lat=0.0, lon=0.0)
     vec2 = [0, 0, 1]
@@ -127,8 +132,9 @@ def test_lonlat_normal_vector():
 
 
 def test_normalise():
-    import accessvis
     import numpy as np
+
+    import accessvis
 
     vec1 = accessvis.normalise([1, -2, 3])
     mag = 14**0.5
@@ -137,16 +143,18 @@ def test_normalise():
 
 
 def test_magnitude():
-    import accessvis
     import numpy as np
+
+    import accessvis
 
     mag = accessvis.magnitude([1, -2, 3])
     assert np.allclose(mag, 14**0.5)
 
 
 def test_vec_rotate():
-    import accessvis
     import numpy as np
+
+    import accessvis
 
     vec1 = np.array([1, 0, 0])
     vec2 = accessvis.vec_rotate(vec1, np.pi / 2, np.array([0, 0, 1]))
@@ -170,8 +178,9 @@ def test_crop_img_uv_numpy():
     I make an array with half 1, half 2.
     Various crops will have different 1s and 2s.
     """
-    import accessvis
     import numpy as np
+
+    import accessvis
 
     arr = np.zeros((10, 20))
     arr[:, :10] = 1
@@ -206,9 +215,10 @@ def test_crop_img_uv_pil():
     I make a PIL image with half black, half white.
     Various crops will have different black/white.
     """
-    import accessvis
     import numpy as np
     from PIL import Image
+
+    import accessvis
 
     arr = [
         [[0, 0, 0] if j < 10 else [255, 255, 255] for j in range(20)] for i in range(10)
@@ -245,8 +255,9 @@ def test_crop_img_lat_lon():
     I make an array with half 1, half 2.
     Various crops will have different 1s and 2s.
     """
-    import accessvis
     import numpy as np
+
+    import accessvis
 
     arr = np.zeros((10, 20))
     arr[:, :10] = 1
@@ -301,57 +312,45 @@ def test_latlon_to_pixel():
     )
 
 
-def test_lonlat_to_3D_true():
-    import accessvis
+def test_lonlat_to_3D():
     import numpy as np
 
-    # With Flattening
+    import accessvis
+
     R = 6.371
-    assert np.allclose(
-        accessvis.lonlat_to_3D_true(lon=0, lat=90, flattening=0), [0, R, 0]
-    ), "North"
-    assert np.allclose(
-        accessvis.lonlat_to_3D_true(lon=0, lat=-90, flattening=0), [0, -R, 0]
-    ), "South"
-    assert np.allclose(
-        accessvis.lonlat_to_3D_true(lon=0, lat=0, flattening=0), [0, 0, R]
-    ), "Equator1"
-    assert np.allclose(
-        accessvis.lonlat_to_3D_true(lon=180, lat=0, flattening=0), [0, 0, -R]
-    ), "Equator2"
-    assert np.allclose(
-        accessvis.lonlat_to_3D_true(lon=90, lat=0, flattening=0), [R, 0, 0]
-    ), "Equator3"
-    assert np.allclose(
-        accessvis.lonlat_to_3D_true(lon=270, lat=0, flattening=0), [-R, 0, 0]
-    ), "Equator4"
+    assert np.allclose(accessvis.lonlat_to_3D(lon=0, lat=90), [0, R, 0]), "North"
+    assert np.allclose(accessvis.lonlat_to_3D(lon=0, lat=-90), [0, -R, 0]), "South"
+    assert np.allclose(accessvis.lonlat_to_3D(lon=0, lat=0), [0, 0, R]), "Equator1"
+    assert np.allclose(accessvis.lonlat_to_3D(lon=180, lat=0), [0, 0, -R]), "Equator2"
+    assert np.allclose(accessvis.lonlat_to_3D(lon=90, lat=0), [R, 0, 0]), "Equator3"
+    assert np.allclose(accessvis.lonlat_to_3D(lon=270, lat=0), [-R, 0, 0]), "Equator4"
 
     # Altitude
     assert np.allclose(
-        accessvis.lonlat_to_3D_true(lon=270, lat=0, alt=1, flattening=0), [-R - 1, 0, 0]
+        accessvis.lonlat_to_3D(lon=270, lat=0, alt=1), [-R - 1, 0, 0]
     ), "Equator4"
     assert np.allclose(
-        accessvis.lonlat_to_3D_true(lon=0, lat=90, alt=1, flattening=0), [0, R + 1, 0]
+        accessvis.lonlat_to_3D(lon=0, lat=90, alt=1), [0, R + 1, 0]
     ), "North"
     assert np.allclose(
-        accessvis.lonlat_to_3D_true(lon=0, lat=-90, alt=1, flattening=0), [0, -R - 1, 0]
+        accessvis.lonlat_to_3D(lon=0, lat=-90, alt=1), [0, -R - 1, 0]
     ), "South"
     assert np.allclose(
-        accessvis.lonlat_to_3D_true(lon=0, lat=0, alt=1, flattening=0), [0, 0, R + 1]
+        accessvis.lonlat_to_3D(lon=0, lat=0, alt=1), [0, 0, R + 1]
     ), "Equator1"
     assert np.allclose(
-        accessvis.lonlat_to_3D_true(lon=180, lat=0, alt=1, flattening=0), [0, 0, -R - 1]
+        accessvis.lonlat_to_3D(lon=180, lat=0, alt=1), [0, 0, -R - 1]
     ), "Equator2"
     assert np.allclose(
-        accessvis.lonlat_to_3D_true(lon=90, lat=0, alt=1, flattening=0), [R + 1, 0, 0]
+        accessvis.lonlat_to_3D(lon=90, lat=0, alt=1), [R + 1, 0, 0]
     ), "Equator3"
     assert np.allclose(
-        accessvis.lonlat_to_3D_true(lon=270, lat=0, alt=1, flattening=0), [-R - 1, 0, 0]
+        accessvis.lonlat_to_3D(lon=270, lat=0, alt=1), [-R - 1, 0, 0]
     ), "Equator4"
 
-    v1 = accessvis.lonlat_to_3D_true(lon=85.1, lat=63.48)
-    v2 = accessvis.lonlat_to_3D_true(lon=85.1, lat=63.48, alt=1)
-    v3 = accessvis.lonlat_to_3D_true(lon=85.1, lat=63.48, alt=2.5)
+    v1 = accessvis.lonlat_to_3D(lon=85.1, lat=63.48)
+    v2 = accessvis.lonlat_to_3D(lon=85.1, lat=63.48, alt=1)
+    v3 = accessvis.lonlat_to_3D(lon=85.1, lat=63.48, alt=2.5)
 
     assert np.allclose(np.linalg.norm(v2 - v1), 1), "Altitude==1 is incorrect"
     assert np.allclose(np.linalg.norm(v3 - v1), 2.5), "Altitude==2.5 is incorrect"
@@ -359,34 +358,28 @@ def test_lonlat_to_3D_true():
     # Testing it works with array inputs
     # Note: there is some code which depends on this being shaped this way. E.g. plot_vectors_xr
     # alt 1 unit increments
-    arr1 = accessvis.lonlat_to_3D_true(
-        lon=23.7, lat=84.3, alt=np.array(range(10)), flattening=0
-    )
+    arr1 = accessvis.lonlat_to_3D(lon=23.7, lat=84.3, alt=np.array(range(10)))
     norm1 = np.linalg.norm(arr1[:, 1:] - arr1[:, :-1], axis=0)
     assert arr1.shape == (3, 10)
     assert norm1.shape == (9,)
     assert np.allclose(norm1, 1)
 
     # lon 1 deg increments
-    arr2 = accessvis.lonlat_to_3D_true(
-        lon=np.array(range(-10, 10)), lat=84.3, alt=0, flattening=0
-    )
+    arr2 = accessvis.lonlat_to_3D(lon=np.array(range(-10, 10)), lat=84.3, alt=0)
     norm2 = np.linalg.norm(arr2[:, 1:] - arr2[:, :-1], axis=0)
     assert arr2.shape == (3, 20)
     assert norm2.shape == (19,)
     assert np.allclose(norm2, norm2[0])
 
     # lat 1 deg increments
-    arr3 = accessvis.lonlat_to_3D_true(
-        lon=46.4, lat=0.67 + np.array(range(-10, 10)), alt=0, flattening=0
-    )
+    arr3 = accessvis.lonlat_to_3D(lon=46.4, lat=0.67 + np.array(range(-10, 10)), alt=0)
     norm3 = np.linalg.norm(arr3[:, 1:] - arr3[:, :-1], axis=0)
     assert arr3.shape == (3, 20)
     assert norm3.shape == (19,)
     assert np.allclose(norm3, norm3[0])
 
     # All are arrays
-    arr3 = accessvis.lonlat_to_3D_true(
+    arr3 = accessvis.lonlat_to_3D(
         lon=np.array(range(-10, 10)),
         lat=0.67 + np.array(range(-10, 10)),
         alt=np.array(range(20)),
@@ -395,8 +388,9 @@ def test_lonlat_to_3D_true():
 
 
 def test_latlon_to_3D():
-    import accessvis
     import numpy as np
+
+    import accessvis
 
     R = 6.371
     assert np.allclose(accessvis.latlon_to_3D(lon=0, lat=90), [0, R, 0]), "North"
@@ -407,22 +401,10 @@ def test_latlon_to_3D():
     assert np.allclose(accessvis.latlon_to_3D(lon=270, lat=0), [-R, 0, 0]), "Equator4"
 
 
-def test_lonlat_to_3D():
-    import accessvis
-    import numpy as np
-
-    R = 6.371
-    assert np.allclose(accessvis.lonlat_to_3D(lon=0, lat=90), [0, R, 0]), "North"
-    assert np.allclose(accessvis.lonlat_to_3D(lon=0, lat=-90), [0, -R, 0]), "South"
-    assert np.allclose(accessvis.lonlat_to_3D(lon=0, lat=0), [0, 0, R]), "Equator1"
-    assert np.allclose(accessvis.lonlat_to_3D(lon=180, lat=0), [0, 0, -R]), "Equator2"
-    assert np.allclose(accessvis.lonlat_to_3D(lon=90, lat=0), [R, 0, 0]), "Equator3"
-    assert np.allclose(accessvis.lonlat_to_3D(lon=270, lat=0), [-R, 0, 0]), "Equator4"
-
-
 def test_earth_vertices_to_3D():
-    import accessvis
     import numpy as np
+
+    import accessvis
 
     R = 6.371
     vertices = np.array(
@@ -437,8 +419,9 @@ def test_earth_vertices_to_3D():
 
 
 def test_lonlat_grid_3D():
-    import accessvis
     import numpy as np
+
+    import accessvis
 
     out1 = accessvis.lonlat_grid_3D(
         latitudes=(-30, 30), longitudes=(-75, 130), resolution=(20, 10)
