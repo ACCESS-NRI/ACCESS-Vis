@@ -32,8 +32,9 @@ def test_CalendarWidget():
 
     from datetime import datetime
 
-    import accessvis
     import numpy as np
+
+    import accessvis
 
     widget = accessvis.CalendarWidget(None)
     pixels1 = widget._make_pixels()
@@ -46,6 +47,7 @@ def test_CalendarWidget():
     time4 = datetime(2025, 1, 13)
     pixels4 = widget._make_pixels(date=time4, show_year=False)
 
+    widget.reset()
     pixels5 = widget._make_pixels()
 
     pixels6 = accessvis.CalendarWidget(None, text_colour="blue")._make_pixels()
@@ -64,8 +66,9 @@ def test_ClockWidget():
 
     from datetime import datetime
 
-    import accessvis
     import numpy as np
+
+    import accessvis
 
     widget = accessvis.ClockWidget(None)
     pixels1 = widget._make_pixels()
@@ -73,6 +76,7 @@ def test_ClockWidget():
     time2 = datetime(2025, 6, 13, 12, 30, 45)
     pixels2 = widget._make_pixels(time=time2)
 
+    widget.reset()
     pixels3 = widget._make_pixels()
 
     pixels4 = accessvis.ClockWidget(None, text_colour="blue")._make_pixels(time=time2)
@@ -103,23 +107,25 @@ def test_TextWidget():
     Testing that TextWidget changes with different kwargs, and resets correctly.
     """
 
-    import accessvis
     import numpy as np
+
+    import accessvis
 
     widget = accessvis.TextWidget(None)
     pixels1 = widget._make_pixels()
 
     pixels2 = widget._make_pixels(text="Hello")
 
+    widget.reset()
     pixels3 = widget._make_pixels()
 
     pixels4 = accessvis.TextWidget(None, text_colour="blue")._make_pixels(text="Hello")
-    pixels5 = accessvis.TextWidget(None, background="blue")._make_pixels()
+    pixels5 = accessvis.TextWidget(None, background="blue")._make_pixels(text="Hello")
 
     assert np.array_equal(pixels1, pixels3), "fails to reset"
     assert not np.array_equal(pixels1, pixels2), "not showing text"
     assert not np.array_equal(pixels2, pixels4), "not changing text colour"
-    assert not np.array_equal(pixels1, pixels5), "not changing background colour"
+    assert not np.array_equal(pixels2, pixels5), "not changing background colour"
 
 
 # def test_ImageWidget(): # TODO

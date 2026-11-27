@@ -50,6 +50,7 @@ class Widget(ABC):
         self.lv = lv
         self.display = display
         self.kwargs = kwargs
+        # matplotlib.use("Agg")
 
     def make_overlay(self):
         """
@@ -96,6 +97,7 @@ class Widget(ABC):
     def update_widget(self, **kwargs):
         """
         Updates the existing overlay with new pixel values.
+        Uses copy=False for faster animation
 
         Parameters
         ----------
@@ -103,7 +105,7 @@ class Widget(ABC):
             See the _make_pixels() or _update_mpl() method of the relevant subclass for required arguments.
         """
 
-        pixels = self._make_pixels(**kwargs)
+        pixels = self._make_pixels(copy=False, **kwargs)
 
         # TODO:
         # Scale and position in framebuffer for non-viewer widget?
@@ -173,7 +175,6 @@ class WidgetMPL(Widget):
         """
         raise NotImplementedError
 
-    @abstractmethod
     def _reset_mpl(self, fig, ax, **kwargs):
         """
         Reset the mpl Figure to the initial state.
@@ -191,8 +192,8 @@ class WidgetMPL(Widget):
 
             See the relevant subclass for required arguments.
         """
-
-        raise NotImplementedError
+        # Not required
+        pass
 
     @cached_property
     def _cache_mpl(self) -> tuple[plt.Figure, plt.Axes]:
@@ -215,12 +216,15 @@ class WidgetMPL(Widget):
     def ax(self) -> plt.Axes:
         return self._cache_mpl[1]
 
-    def _make_pixels(self, **kwargs):
+    def _make_pixels(self, copy=True, **kwargs):
         """
         Generate the image to be displayed.
 
         Parameters
         ----------
+        copy: boolean
+            Returns a copy of the pixel buffer, useful if the buffer might be changed
+            before use. Faster to use the default, which returns a view of the underlying buffer
         **kwargs:
             See the _update_mpl() method in the relevant subclass.
 
@@ -229,13 +233,14 @@ class WidgetMPL(Widget):
         np.ndarray: An array of RGB/RGBA values for the displayed image.
         """
 
+        self._reset_mpl(fig=self.fig, ax=self.ax, **kwargs)
         self._update_mpl(fig=self.fig, ax=self.ax, **kwargs)
 
         canvas = self.fig.canvas
         canvas.draw()
-        pixels = np.asarray(canvas.buffer_rgba())  # , copy=True)
-
-        self._reset_mpl(fig=self.fig, ax=self.ax, **kwargs)
+        # Only need copy=True if changing the buffer before using array
+        # will be faster with copy=False for animation
+        pixels = np.asarray(canvas.buffer_rgba(), copy=copy)
 
         return pixels
 
@@ -245,6 +250,12 @@ class WidgetMPL(Widget):
         Useful for debugging image creation.
         """
         self._update_mpl(fig=self.fig, ax=self.ax, **kwargs)
+        # from IPython.display import display
+        # display(self.fig)
+        return self.fig
+
+    def reset(self, **kwargs):
+        # Reset to initial state
         self._reset_mpl(fig=self.fig, ax=self.ax, **kwargs)
 
 
