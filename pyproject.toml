@@ -3,7 +3,8 @@ name = "accessvis"
 description = "3D visualisation tools and utilities for earth systems data"
 readme = "README.md"
 requires-python = ">=3.6"
-license = {file = "LICENSE"}
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 keywords = ["access-nri", "3d-viz", "visualisation"]
 
 # This should be your name or the name of the organization who originally
@@ -22,7 +23,6 @@ maintainers = [
 classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
-  "License :: OSI Approved :: Apache Software License",
   "Intended Audience :: Developers",
   "Intended Audience :: Science/Research",
   "Topic :: Multimedia :: Graphics :: 3D Rendering",
@@ -38,6 +38,8 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
   "Programming Language :: Python :: 3 :: Only",
   "Framework :: Jupyter",
   "Framework :: IPython"
