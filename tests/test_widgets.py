@@ -14,7 +14,6 @@ def test_import_all_widgets():
     _ = accessvis.CalendarWidget
     _ = accessvis.ClockWidget
     _ = accessvis.ImageWidget
-    _ = accessvis.SeasonWidget
     _ = accessvis.TextWidget
 
 
@@ -22,7 +21,7 @@ def test_list_widgets():
     import accessvis
 
     assert set(accessvis.list_widgets()).issuperset(
-        {"CalendarWidget", "ClockWidget", "ImageWidget", "SeasonWidget", "TextWidget"}
+        {"CalendarWidget", "ClockWidget", "ImageWidget", "TextWidget"}
     ), accessvis.list_widgets()
 
 
@@ -97,40 +96,6 @@ def test_ClockWidget():
     assert not np.array_equal(pixels2, pixels8), "Minute hand not hidden"
     assert not np.array_equal(pixels2, pixels9), "Hour not different"
     assert not np.array_equal(pixels2, pixels10), "Minute not different"
-
-
-def test_SeasonWidget():
-    """
-    Testing that SeasonWidget changes with different kwargs, and resets correctly.
-    """
-
-    from datetime import datetime
-
-    import accessvis
-    import numpy as np
-
-    widget = accessvis.SeasonWidget(None)
-    pixels1 = widget._make_pixels()
-
-    time2 = datetime(2025, 6, 13)
-    pixels2 = widget._make_pixels(date=time2, show_year=True)
-
-    pixels3 = widget._make_pixels(date=time2, show_year=False)
-
-    time4 = datetime(2025, 1, 13)
-    pixels4 = widget._make_pixels(date=time4, show_year=False)
-
-    pixels5 = widget._make_pixels()
-
-    pixels6 = accessvis.SeasonWidget(None, text_colour="blue")._make_pixels()
-    pixels7 = accessvis.SeasonWidget(None, hemisphere="north")._make_pixels()
-
-    assert np.array_equal(pixels1, pixels5), "Not resetting correctly"
-    assert not np.array_equal(pixels1, pixels2), "Not showing arrow"
-    assert not np.array_equal(pixels2, pixels3), "Not updating year"
-    assert not np.array_equal(pixels3, pixels4), "Not updating date"
-    assert not np.array_equal(pixels1, pixels6), "Not changing text colour"
-    assert not np.array_equal(pixels1, pixels7), "Not changing hemisphere colours"
 
 
 def test_TextWidget():
