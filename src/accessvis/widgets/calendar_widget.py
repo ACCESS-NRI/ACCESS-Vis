@@ -36,13 +36,14 @@ class CalendarWidget(WidgetMPL):
         """
         plt.rc("axes", linewidth=4)
         plt.rc("font", weight="bold")
+        plt.tight_layout()
         fig, ax = plt.subplots(subplot_kw={"projection": "polar"}, figsize=(5, 5))
         fig.patch.set_facecolor((0, 0, 0, 0))  # make background transparent
         ax.set_facecolor("white")  # adds a white ring around edge
 
         # Angle, radius
-        ax.text(np.radians(30), 5.5, "Summer", fontsize=28, color="#555555")
-        ax.text(np.radians(260), 7.5, "Winter", fontsize=28, color="#555555")
+        ax.text(np.radians(15), 6.5, "Summer", fontsize=28, color="#555555")
+        ax.text(np.radians(265), 8.5, "Winter", fontsize=28, color="#555555")
 
         # Setting up grid
         ax.set_rticks([])
@@ -65,14 +66,24 @@ class CalendarWidget(WidgetMPL):
 
         # Make Colours:
         ax.bar(x=0, height=10, width=np.pi * 2, color="black")
+        # Orig colours
         # winter_dark = 'darkcyan'
         # winter = 'lightseagreen'
         # summer_dark = 'darkorange'
         # summer = 'orange'
+
+        # Light colours
         winter_dark = "#b5f8ff"  #'deepskyblue'
         winter = "#d6ffff"  #'lightskyblue'
         summer_dark = "#ffff90"  #'gold'
         summer = "#ffffc0"  #'yellow'
+
+        # Darker colours
+        winter_dark = "deepskyblue"
+        winter = "lightskyblue"
+        summer_dark = "gold"
+        summer = "yellow"
+
         colours = [
             "#eeeeee",
             summer,
@@ -108,7 +119,7 @@ class CalendarWidget(WidgetMPL):
         else:
             title = ""
         fig.suptitle(
-            title, fontsize=20, fontweight="bold", y=0.08, color=self.text_colour
+            title, fontsize=40, fontweight="bold", x=0.5, y=0.54, color=self.text_colour
         )
 
         if date is None:
