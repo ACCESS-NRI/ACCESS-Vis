@@ -44,8 +44,7 @@ class TextWidget(WidgetMPL):
         self.height = height
         self.align = align
         self.text_colour = text_colour
-        self.background = (0, 0, 0, 0)
-        self.bg = background
+        self.background = background
         self.text = None
 
     def _make_mpl(self):
@@ -55,10 +54,10 @@ class TextWidget(WidgetMPL):
         fig, ax = plt.subplots(figsize=(self.width / 100, self.height / 100), dpi=100)
         fig.subplots_adjust(left=0, right=1, top=1, bottom=0)
         ax.set_axis_off()
-        # fig.patch.set_facecolor(self.background)
-        fig.patch.set_facecolor((0, 0, 0, 0))
+        fig.patch.set_facecolor(self.background)
+        # fig.patch.set_facecolor((0, 0, 0, 0))
         # Define bbox properties
-        bbox_props = dict(fc=self.bg, ec=self.bg)  # , alpha=self.bg[3])
+        # bbox_props = dict(fc=self.background, ec=self.background)  # , alpha=self.bg[3])
         x, y = 0.5, 0.5
         if self.align == "left":
             x = 0.0
@@ -73,7 +72,7 @@ class TextWidget(WidgetMPL):
             ha=self.align,
             va="center",
             color=self.text_colour,
-            bbox=bbox_props,
+            # bbox=bbox_props,
             **self.kwargs,
         )
 
@@ -84,9 +83,3 @@ class TextWidget(WidgetMPL):
         Updates the value of the text.
         """
         self.text.set_text(text)
-
-    def _reset_mpl(self, fig, ax, **kwargs):
-        """
-        Resets the text to an empty string.
-        """
-        self.text.set_text("")
