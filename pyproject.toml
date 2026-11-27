@@ -129,7 +129,7 @@ parentdir_prefix = "accessvis-"  # Directory name that matches parent directory
 
 [tool.ruff]
 line-length = 88
-select = ["E", "F"]
-extend-select = ["I"]
-ignore = ["E501", "F403"]
+lint.select = ["E", "F"]
+lint.extend-select = ["I"]
+lint.ignore = ["E501", "F403"]
 
